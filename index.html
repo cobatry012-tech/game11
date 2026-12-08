@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Taman Harmoni Sosial — Game Edukasi 3D & WebVR Sosiologi SMA</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #BEE9E8;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: #1D3557;
+      touch-action: none;
+    }
+    #app-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* Layar Awal (otomatis hilang total saat gameplay dimulai agar zero HTML overlay) */
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: linear-gradient(180deg, rgba(126,200,227,0.88) 0%, rgba(255,248,231,0.95) 100%);
+      z-index: 20;
+      overflow-y: auto;
+    }
+    #start-screen.hidden {
+      display: none !important;
+    }
+    .start-card {
+      width: min(760px, 100%);
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
+      background: #FFF8E7;
+      border: 4px solid #7F5539;
+      border-radius: 24px;
+      box-shadow: 0 14px 36px rgba(38, 70, 83, 0.22);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .cover-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 150px;
+      max-height: 230px;
+      flex-shrink: 0;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #DFCFAF;
+      background: #D8F3DC;
+    }
+    .cover-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      background: #E9F5F2;
+      border: 1.5px solid #2A9D8F;
+      color: #1D3557;
+    }
+    .pill.vr-status {
+      background: #F4E6C8;
+      border-color: #7F5539;
+    }
+    h1 {
+      font-size: clamp(20px, 3.2vw, 28px);
+      line-height: 1.2;
+      color: #1D3557;
+    }
+    .objectives {
+      background: #FFFDF7;
+      border: 2px solid #DFCFAF;
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+    .objectives strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #2A9D8F;
+    }
+    .objectives ul {
+      padding-left: 18px;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .btn {
+      cursor: pointer;
+      border: 3px solid #7F5539;
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #1D3557;
+      background: #FFD166;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .btn:hover { background: #FFC233; transform: translateY(-1px); }
+    .btn:active { transform: translateY(1px); }
+    .btn-vr {
+      background: #2A9D8F;
+      color: #FFFFFF;
+    }
+    .btn-vr:hover { background: #23867A; }
+    .btn-vr:disabled {
+      background: #CFE1DF;
+      color: #455A64;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .controls-hint {
+      font-size: 12.5px;
+      color: #455A64;
+      text-align: center;
+    }
+
+    /* Modal Tanya Bebas sementara (hanya muncul saat user menekan tombol "Tanya Bebas" di Panel 3D) */
+    #ask-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(29, 53, 87, 0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+    #ask-modal.open {
+      display: flex;
+    }
+    .ask-box {
+      width: min(480px, 100%);
+      background: #FFF8E7;
+      border: 3px solid #7F5539;
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ask-box input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 2px solid #2A9D8F;
+      border-radius: 10px;
+      font-size: 15px;
+      color: #1D3557;
+      background: #FFFDF7;
+    }
+    .ask-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    .ask-actions button {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 2px solid #7F5539;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+  <script type="module" crossorigin src="./assets/index-BxEmV2h8.js"></script>
+</head>
+<body>
+  <div id="start-screen">
+    <div class="start-card">
+      <div class="cover-wrap">
+        <img src="./assets/cover.png" alt="Ilustrasi Taman Harmoni Sosial" />
+      </div>
+      <div class="badge-row">
+        <span class="pill">📚 Sosiologi SMA Kelas 10 • Masalah Sosial</span>
+        <span id="vr-hardware-status" class="pill vr-status">🥽 Memeriksa hardware WebXR...</span>
+      </div>
+      <h1>Taman Harmoni Sosial 3D &amp; WebVR</h1>
+      <div class="objectives">
+        <strong>Tujuan Pembelajaran:</strong>
+        <ul>
+          <li>Menganalisis kriteria dan faktor penyebab masalah sosial (ekonomi, biologis, psikologis, dan kebudayaan).</li>
+          <li>Mengevaluasi hubungan sebab-akibat kemiskinan, kesehatan lingkungan, dan disorganisasi budaya remaja.</li>
+          <li>Merancang solusi kebijakan berbasis penalaran melalui simulasi ubah variabel komunitas.</li>
+        </ul>
+      </div>
+      <div class="btn-row">
+        <button id="btn-start-play" class="btn">▶ MULAI JELAJAH</button>
+        <button id="btn-enter-vr" class="btn btn-vr">🥽 MASUK MODE WEBXR VR</button>
+      </div>
+      <p class="controls-hint">
+        Ketuk lantai di mana saja untuk berjalan mulus • Geser layar untuk melihat sekitar • Ketuk NPC untuk berdiskusi &amp; bereksperimen
+      </p>
+    </div>
+  </div>
+
+  <div id="ask-modal" aria-hidden="true">
+    <form id="ask-form" class="ask-box">
+      <strong>Tanyakan ke <span id="ask-npc-name">NPC</span></strong>
+      <input id="ask-input" type="text" placeholder="Contoh: Apa perbedaan kemiskinan struktural dan kultural?" autocomplete="off" />
+      <div class="ask-actions">
+        <button type="button" id="ask-cancel" style="background:#EFE5CE;">Batal</button>
+        <button type="submit" style="background:#FFD166;">Kirim Pertanyaan</button>
+      </div>
+    </form>
+  </div>
+
+</body>
+</html>
